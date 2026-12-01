@@ -213,24 +213,44 @@ def _connection_note(problem_description: str, evidence: list[ToolResult]) -> st
     )
 
 
+_PRIORITY_BY_CONFIDENCE = {Confidence.HIGH: "high", Confidence.MEDIUM: "medium", Confidence.LOW: "low"}
+_PRIORITY_ORDER = {"high": 0, "medium": 1, "low": 2}
+
+
 def _recommendations_from_signals(signals: list[Signal]) -> list[Recommendation]:
+    """One recommendation per distinct action, most important first.
+
+    Each carries a short action title, concrete numbered steps, and an
+    expected result written for that action (a diagnostic step such as
+    "try another device" must not promise that a problem will be fixed).
+    The reason cites the measurement behind it rather than repeating the
+    hypothesis explanation, which is already shown above it in the report.
+    """
     recommendations: list[Recommendation] = []
     seen: set[str] = set()
 
     for signal in signals:
-        if signal.recommendation in seen:
+        title = signal.action or signal.recommendation
+        if title in seen:
             continue
-
-        seen.add(signal.recommendation)
+        seen.add(title)
 
         recommendations.append(
             Recommendation(
-                title=signal.recommendation,
-                reason=signal.explanation,
-                steps=[signal.recommendation],
-                expected_result="This should help reduce or resolve the contributing factor.",
-                priority="medium",
+                title=title,
+                reason=_reason_for(signal),
+                steps=list(signal.steps) or [signal.recommendation],
+                expected_result=signal.expected_result or "Re-run Sherlock afterwards to see whether the finding has changed.",
+                priority=_PRIORITY_BY_CONFIDENCE[signal.confidence],
             )
         )
 
+    # Stable: equally important recommendations keep the order Sherlock found them in.
+    recommendations.sort(key=lambda rec: _PRIORITY_ORDER[rec.priority])
     return recommendations
+
+
+def _reason_for(signal: Signal) -> str:
+    if signal.supporting_evidence:
+        return f"Based on: {signal.supporting_evidence[0]}"
+    return signal.title
