@@ -194,7 +194,10 @@ def test_weak_wifi_now_reaches_the_report_as_a_supported_hypothesis():
     assert [h.title for h in report.hypotheses] == ["Wi-Fi signal is weak"]
     assert report.hypotheses[0].supporting_evidence == ["Wi-Fi signal strength: 18%."]
     assert report.confidence == Confidence.HIGH
-    assert report.recommendations[0].title.startswith("Try moving closer")
+    rec = report.recommendations[0]
+    assert rec.title == "Improve the Wi-Fi signal"        # a short action, not a pasted sentence
+    assert rec.priority == "high"                          # follows the finding's confidence
+    assert rec.reason == "Based on: Wi-Fi signal strength: 18%."
 
 
 def test_failed_wifi_still_yields_an_honest_no_finding_report():
