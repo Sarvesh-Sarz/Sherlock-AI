@@ -200,6 +200,8 @@ export interface InvestigationReport {
   reasoning_method: string;
   /** Anything removed or limited while building the report, e.g. an AI cause the evidence did not support. */
   review_notes?: string[];
+  /** Where the local AI model's time went, e.g. "AI timing: model load 0.4 s, wrote 150 tokens in 12.0 s." */
+  ai_timing?: string | null;
   created_at: string;
 }
 
