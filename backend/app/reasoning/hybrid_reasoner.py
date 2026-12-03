@@ -89,6 +89,7 @@ class HybridReasoner(Reasoner):
                 "confidence": overall_confidence(hypotheses),
                 "reasoning_method": f"{base.reasoning_method}+{ai_report.reasoning_method}",
                 "review_notes": notes,
+                "ai_timing": ai_report.ai_timing,
             }
         )
 
