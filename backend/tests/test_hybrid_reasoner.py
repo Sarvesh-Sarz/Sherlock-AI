@@ -197,3 +197,15 @@ def test_the_app_uses_the_hybrid_reasoner():
     from app.api.deps import get_reasoner
 
     assert isinstance(get_reasoner(), HybridReasoner)
+
+
+def test_the_ai_timing_is_carried_into_the_final_report():
+    class Timed(StubAI):
+        def investigate(self, *a, **k):
+            return super().investigate(*a, **k).model_copy(update={"ai_timing": "AI timing: wrote 10 tokens in 1.0 s."})
+
+    assert run(Timed(), [WEAK_WIFI]).ai_timing == "AI timing: wrote 10 tokens in 1.0 s."
+
+
+def test_no_timing_when_the_ai_was_not_used():
+    assert run(StubAI(error=ConnectionError("down")), [WEAK_WIFI]).ai_timing is None
