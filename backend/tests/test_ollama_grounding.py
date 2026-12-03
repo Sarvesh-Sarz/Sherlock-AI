@@ -87,8 +87,7 @@ def test_the_report_says_what_was_removed_and_why(monkeypatch):
     model_says(monkeypatch, HALLUCINATION)
     notes = investigate().review_notes
 
-    assert any("Network adapter or driver problem" in n and "did not support" in n for n in notes)
-    assert any("recommendations" in n for n in notes)
+    assert notes == ['Removed an AI-suggested cause the collected evidence did not support: "Network adapter or driver problem".']
 
 
 def test_a_model_that_correctly_finds_nothing_is_left_alone(monkeypatch):
@@ -113,9 +112,9 @@ def test_a_supported_hypothesis_survives_and_an_invented_one_beside_it_does_not(
     report = investigate()
 
     assert [h.title for h in report.hypotheses] == ["Slow responses"]
-    assert len(report.recommendations) == 1                       # kept: a supported cause remains
+    assert report.recommendations == []                           # never the model's job
     assert report.confidence == Confidence.MEDIUM                  # from the surviving hypothesis, not the model's "high"
-    assert report.summary == "Responses are slow."
+    assert "1 possible contributing factor" in report.summary     # built here, not the model's prose
     assert len(report.review_notes) == 1
 
 
