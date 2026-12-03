@@ -102,4 +102,9 @@ class InvestigationReport(BaseModel):
         "report (for example an AI-suggested cause the evidence did not support), so the "
         "report never silently differs from what a model produced.",
     )
+    ai_timing: str | None = Field(
+        default=None,
+        description="Where the AI model's time went (load, reading the prompt, writing), when a "
+        "local model was used and reported its timings.",
+    )
     created_at: datetime
