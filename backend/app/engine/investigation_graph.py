@@ -271,11 +271,14 @@ class InvestigationGraph:
         message = "Reasoning complete" + (f" using {method}." if method else ".")
         if notes:
             message += " " + " ".join(notes)
+        timing = getattr(report, "ai_timing", None)
+        if timing:
+            message += " " + timing
         event = TraceEvent(
             stage=TraceStage.REASON,
             iteration=state["iteration"],
             message=message,
-            details={"succeeded": True, "reasoning_method": method, "review_notes": notes},
+            details={"succeeded": True, "reasoning_method": method, "review_notes": notes, "ai_timing": timing},
         )
         return {"report": report, "error": None, "trace": [*state["trace"], event]}
 
