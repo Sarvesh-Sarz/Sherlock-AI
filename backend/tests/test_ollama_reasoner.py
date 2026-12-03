@@ -55,31 +55,24 @@ def _reasoner() -> OllamaReasoner:
 
 
 _VALID_REPORT_JSON = {
-    "summary": "One drive is critically low on free space.",
     "hypotheses": [
         {
             "title": "C: is low on free space",
             "explanation": "C: is using 92.5% of its capacity, which may be contributing to slowdowns.",
             "supporting_evidence": ["C: usage: 92.5%"],
-            "contradicting_evidence": [],
             "confidence": "medium",
         }
     ],
+}
+
+# What older prompts asked for. A model that still volunteers it must not break anything.
+_LEGACY_VERBOSE_JSON = {
+    "summary": "One drive is critically low on free space.",
+    "hypotheses": [{**_VALID_REPORT_JSON["hypotheses"][0], "contradicting_evidence": []}],
     "recommendations": [
-        {
-            "title": "Free up disk space",
-            "reason": "Low free space may affect system performance.",
-            "steps": [
-            "Open Windows Settings.",
-            "Navigate to System and then Storage.",
-            "Review temporary files and remove only files you recognize.",
-            "Check the available disk space again."
-            ],
-            "expected_result": "More free disk space is available.",
-            "priority": "medium"
-        }
+        {"title": "Free up disk space", "reason": "r", "steps": ["a"], "expected_result": "e", "priority": "medium"}
     ],
-    "confidence": "medium",
+    "confidence": "high",
 }
 
 
@@ -109,14 +102,12 @@ def test_successful_call_returns_a_well_formed_report(monkeypatch: pytest.Monkey
     )
 
     assert report.case_id == "case-1"
-    assert report.summary == _VALID_REPORT_JSON["summary"]
     assert len(report.hypotheses) == 1
     assert report.hypotheses[0].title == "C: is low on free space"
     assert report.hypotheses[0].confidence == Confidence.MEDIUM
-    assert len(report.recommendations) == 1
-    assert report.recommendations[0].title == "Free up disk space"
-    assert len(report.recommendations[0].steps) >= 3
-    assert report.confidence == Confidence.MEDIUM
+    assert report.confidence == Confidence.MEDIUM           # derived from the surviving hypothesis
+    assert "1 possible contributing factor" in report.summary
+    assert report.recommendations == []                      # the rule-based checks write these, not the model
     assert report.reasoning_method == "ollama:llama3.1"
 
 
@@ -291,7 +282,7 @@ def test_json_that_is_not_an_object_raises(monkeypatch: pytest.MonkeyPatch) -> N
 
 
 def test_missing_required_field_raises(monkeypatch: pytest.MonkeyPatch) -> None:
-    incomplete = {"summary": "ok", "hypotheses": [], "recommendations": []}  # missing "confidence"
+    incomplete = {"summary": "ok"}  # missing "hypotheses"
     monkeypatch.setattr(
         "app.reasoning.ollama_reasoner.httpx.post", lambda *a, **k: _chat_response(incomplete)
     )
@@ -307,23 +298,18 @@ def test_invalid_confidence_value_raises() -> None:
     silently coerced — it's exactly the kind of fabricated precision
     the report model exists to prevent.
     """
-    from app.reasoning.ollama_reasoner import _parse_report_body
+    from app.reasoning.ollama_reasoner import _parse_hypotheses
 
     body = json.dumps(
-        {"summary": "ok", "hypotheses": [], "recommendations": [], "confidence": "extremely high"}
+        {"hypotheses": [{"title": "t", "explanation": "e", "supporting_evidence": ["x 1"], "confidence": "extremely high"}]}
     )
 
     with pytest.raises(OllamaReasoningError):
-        _parse_report_body(body)
+        _parse_hypotheses(body)
 
 
 def test_hypothesis_missing_required_fields_raises(monkeypatch: pytest.MonkeyPatch) -> None:
-    malformed = {
-        "summary": "ok",
-        "hypotheses": [{"title": "Missing everything else"}],
-        "recommendations": [],
-        "confidence": "low",
-    }
+    malformed = {"hypotheses": [{"title": "Missing everything else"}]}
     monkeypatch.setattr(
         "app.reasoning.ollama_reasoner.httpx.post", lambda *a, **k: _chat_response(malformed)
     )
@@ -335,7 +321,7 @@ def test_hypothesis_missing_required_fields_raises(monkeypatch: pytest.MonkeyPat
 
 
 def test_hypotheses_not_a_list_raises(monkeypatch: pytest.MonkeyPatch) -> None:
-    malformed = {"summary": "ok", "hypotheses": "not a list", "recommendations": [], "confidence": "low"}
+    malformed = {"hypotheses": "not a list"}
     monkeypatch.setattr(
         "app.reasoning.ollama_reasoner.httpx.post", lambda *a, **k: _chat_response(malformed)
     )
