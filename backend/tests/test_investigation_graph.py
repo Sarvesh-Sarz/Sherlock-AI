@@ -226,3 +226,17 @@ def test_trace_timestamps_never_go_backwards():
     result = graph.run(case_id="t-7", problem_description="general issue")
     stamps = [e.timestamp for e in result["trace"]]
     assert stamps == sorted(stamps)
+
+
+def test_trace_shows_where_the_ai_time_went():
+    class Report:
+        reasoning_method = "deterministic_baseline+ollama:x"
+        review_notes: list = []
+        ai_timing = "AI timing: model load 0.4 s, wrote 150 tokens in 12.0 s."
+
+    graph, _, reasoner = make_graph()
+    reasoner.investigate = lambda **kwargs: Report()
+    reason = graph.run(case_id="t-ai", problem_description="general issue")["trace"][-1]
+
+    assert "wrote 150 tokens in 12.0 s" in reason.message
+    assert reason.details["ai_timing"] == "AI timing: model load 0.4 s, wrote 150 tokens in 12.0 s."
