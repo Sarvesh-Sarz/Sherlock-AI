@@ -112,3 +112,41 @@ def test_overall_confidence_is_the_strongest_hypothesis_not_an_average():
 
 def test_no_hypotheses_means_low_confidence():
     assert overall_confidence([]) == Confidence.LOW
+
+
+# ---- Saying WHY something was removed ----------------------------------------------
+
+from app.reasoning.grounding import check_entry
+
+
+def test_a_grounded_entry_has_no_problem():
+    assert check_entry("Wi-Fi signal strength: 62%", FACTS) is None
+
+
+def test_an_entry_with_no_number_says_it_names_no_measured_value():
+    assert check_entry("Wi-Fi signal strength is good", FACTS) == "names no measured value"
+
+
+def test_an_entry_with_a_wrong_number_names_the_number():
+    assert check_entry("Signal strength: 45%", FACTS) == "cites 45, which is not in the collected evidence"
+
+
+def test_the_first_unreal_number_is_the_one_reported():
+    assert check_entry("Signal 62% but latency 900 ms", FACTS) == "cites 900, which is not in the collected evidence"
+
+
+def test_a_dropped_hypothesis_records_why():
+    result = ground_hypotheses([hyp("WiFi Signal Strength", "Signal strength is fine")], FACTS)
+    assert result.dropped[0].title == "WiFi Signal Strength"
+    assert result.dropped[0].why == 'its evidence "Signal strength is fine" names no measured value'
+    assert result.dropped_titles == ["WiFi Signal Strength"]
+
+
+def test_a_hypothesis_with_no_evidence_says_so():
+    assert ground_hypotheses([hyp("A feeling")], FACTS).dropped[0].why == "it cited no evidence"
+
+
+def test_a_long_entry_is_shortened_in_the_reason():
+    long_entry = "The adapter " + "really " * 30 + "looks wrong"
+    why = ground_hypotheses([hyp("X", long_entry)], FACTS).dropped[0].why
+    assert why.count("...") == 1 and len(why) < 140
