@@ -87,7 +87,10 @@ def test_the_report_says_what_was_removed_and_why(monkeypatch):
     model_says(monkeypatch, HALLUCINATION)
     notes = investigate().review_notes
 
-    assert notes == ['Removed an AI-suggested cause the collected evidence did not support: "Network adapter or driver problem".']
+    assert notes == [
+        'Removed an AI-suggested cause the collected evidence did not support: "Network adapter or driver problem" '
+        '(its evidence "The Wi-Fi adapter settings may be incorrect" names no measured value).'
+    ]
 
 
 def test_a_model_that_correctly_finds_nothing_is_left_alone(monkeypatch):
