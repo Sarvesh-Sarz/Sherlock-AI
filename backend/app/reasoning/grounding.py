@@ -44,10 +44,20 @@ class EvidenceFacts:
 
 
 @dataclass(frozen=True)
+class DroppedHypothesis:
+    title: str
+    why: str
+
+
+@dataclass(frozen=True)
 class GroundingResult:
     kept: list[Hypothesis]
-    dropped_titles: list[str]
+    dropped: list[DroppedHypothesis]
     removed_entries: int
+
+    @property
+    def dropped_titles(self) -> list[str]:
+        return [item.title for item in self.dropped]
 
 
 def collect_facts(evidence: Iterable[ToolResult]) -> EvidenceFacts:
@@ -76,8 +86,13 @@ def _walk(value: Any, numbers: list[float], strings: list[str]) -> None:
             _walk(child, numbers, strings)
 
 
-def is_grounded(entry: str, facts: EvidenceFacts) -> bool:
-    """True if `entry` cites at least one number and all of them are real."""
+def check_entry(entry: str, facts: EvidenceFacts) -> str | None:
+    """None if `entry` is grounded; otherwise a short, plain reason it is not.
+
+    Grounded means it cites at least one number and every number it cites is
+    real. The reason is what lets a person (or a developer tuning the model)
+    tell "the model invented something" from "this check is too strict".
+    """
     text = entry
     # Digits inside names the evidence itself contains ("Intel Wi-Fi 6 AX201",
     # "802.11ac") are labels, not claimed measurements.
@@ -90,8 +105,16 @@ def is_grounded(entry: str, facts: EvidenceFacts) -> bool:
 
     cited = _NUMBER.findall(text)
     if not cited:
-        return False
-    return all(_matches_some_fact(token, facts.numbers) for token in cited)
+        return "names no measured value"
+    for token in cited:
+        if not _matches_some_fact(token, facts.numbers):
+            return f"cites {token}, which is not in the collected evidence"
+    return None
+
+
+def is_grounded(entry: str, facts: EvidenceFacts) -> bool:
+    """True if `entry` cites at least one number and all of them are real."""
+    return check_entry(entry, facts) is None
 
 
 def _matches_some_fact(token: str, numbers: tuple[float, ...]) -> bool:
@@ -103,18 +126,26 @@ def _matches_some_fact(token: str, numbers: tuple[float, ...]) -> bool:
 
 def ground_hypotheses(hypotheses: list[Hypothesis], facts: EvidenceFacts) -> GroundingResult:
     kept: list[Hypothesis] = []
-    dropped: list[str] = []
+    dropped: list[DroppedHypothesis] = []
     removed_entries = 0
 
     for hypothesis in hypotheses:
         grounded = [entry for entry in hypothesis.supporting_evidence if is_grounded(entry, facts)]
         removed_entries += len(hypothesis.supporting_evidence) - len(grounded)
         if not grounded:
-            dropped.append(hypothesis.title)
+            dropped.append(DroppedHypothesis(hypothesis.title, _why_dropped(hypothesis, facts)))
             continue
         kept.append(hypothesis.model_copy(update={"supporting_evidence": grounded}))
 
-    return GroundingResult(kept=kept, dropped_titles=dropped, removed_entries=removed_entries)
+    return GroundingResult(kept=kept, dropped=dropped, removed_entries=removed_entries)
+
+
+def _why_dropped(hypothesis: Hypothesis, facts: EvidenceFacts) -> str:
+    if not hypothesis.supporting_evidence:
+        return "it cited no evidence"
+    entry = hypothesis.supporting_evidence[0]
+    shown = entry if len(entry) <= 60 else entry[:57] + "..."
+    return f'its evidence "{shown}" {check_entry(entry, facts)}'
 
 
 def overall_confidence(hypotheses: list[Hypothesis]) -> Confidence:
