@@ -42,7 +42,7 @@ from app.models.investigation_plan import InvestigationPlan
 from app.models.investigation_report import Hypothesis, InvestigationReport
 from app.models.research_result import ResearchResult
 from app.models.tool_result import ToolResult, ToolStatus
-from app.reasoning.grounding import collect_facts, ground_hypotheses, overall_confidence
+from app.reasoning.grounding import DroppedHypothesis, collect_facts, ground_hypotheses, overall_confidence
 from app.reasoning.reasoner import NO_RESEARCH_NOTICE, Reasoner
 from app.reasoning.signals import detect_signals
 
@@ -68,7 +68,7 @@ Sherlock's rule-based checks have already run. Their findings are listed under A
 Do not repeat them. Add a factor only if the evidence supports something they missed.
 
 RULES
-1. Use only facts that appear in EVIDENCE or RESEARCH. Never invent or assume a fact.
+1. Use only facts that appear in EVIDENCE. Never invent or assume a fact.
 2. Every "supporting_evidence" entry must quote a real number from EVIDENCE, for example \
 "Signal strength: 62%". An entry without a number from EVIDENCE is discarded, and a factor \
 with no such entry is discarded.
@@ -109,11 +109,13 @@ _NO_SUPPORTED_CAUSE_SUMMARY = (
 )
 
 
-def _review_notes(dropped_titles: list[str]) -> list[str]:
+def _review_notes(dropped: list[DroppedHypothesis]) -> list[str]:
     notes: list[str] = []
-    for title in dropped_titles:
-        shown = title if len(title) <= 80 else title[:77] + "..."
-        notes.append(f'Removed an AI-suggested cause the collected evidence did not support: "{shown}".')
+    for item in dropped:
+        shown = item.title if len(item.title) <= 80 else item.title[:77] + "..."
+        notes.append(
+            f'Removed an AI-suggested cause the collected evidence did not support: "{shown}" ({item.why}).'
+        )
     return notes
 
 
@@ -146,7 +148,7 @@ class OllamaReasoner(Reasoner):
         # full `evidence` list, failures included, is still returned in the
         # report's `evidence_used`, because that is an observed fact too.
         successful_evidence = [result for result in evidence if result.status == ToolStatus.SUCCESS]
-        user_prompt = _build_user_prompt(problem_description, successful_evidence, research)
+        user_prompt = _build_user_prompt(problem_description, successful_evidence)
 
         content, stats = self._call_ollama(user_prompt)
         hypotheses = _parse_hypotheses(content)
@@ -179,7 +181,7 @@ class OllamaReasoner(Reasoner):
             research_sources=research,
             research_notice=None if research else NO_RESEARCH_NOTICE,
             reasoning_method=f"ollama:{self._model}",
-            review_notes=_review_notes(grounding.dropped_titles),
+            review_notes=_review_notes(grounding.dropped),
             ai_timing=timing,
             created_at=datetime.now(timezone.utc),
         )
@@ -283,17 +285,18 @@ def _describe_timing(body: dict) -> str | None:
     return f"AI timing: {', '.join(parts)}." if parts else None
 
 
-def _build_user_prompt(
-    problem_description: str, evidence: list[ToolResult], research: list[ResearchResult]
-) -> str:
+def _build_user_prompt(problem_description: str, evidence: list[ToolResult]) -> str:
+    # Web research is deliberately not sent. A cause is only kept if it cites
+    # numbers from EVIDENCE (see app.reasoning.grounding), which research text
+    # can never supply, so sending it only made the model read ~400 more
+    # tokens on every call. The research still appears, with its sources, in
+    # the report.
     return (
         f'PROBLEM REPORTED BY THE USER:\n"{problem_description}"\n\n'
         "ALREADY FOUND by Sherlock's rule-based checks (do not repeat these):\n"
         f"{_format_already_found(evidence)}\n\n"
         "EVIDENCE (the only facts you may reference; nothing outside this section is real):\n"
         f"{_format_evidence(evidence)}\n\n"
-        "RESEARCH (optional supporting context; may be empty):\n"
-        f"{_format_research(research)}\n\n"
         "Respond with the JSON object only."
     )
 
@@ -309,13 +312,3 @@ def _format_evidence(evidence: list[ToolResult]) -> str:
     if not evidence:
         return "(No evidence was successfully collected.)"
     return "\n".join(f"- {result.tool_name}: {json.dumps(result.payload)}" for result in evidence)
-
-
-def _format_research(research: list[ResearchResult]) -> str:
-    if not research:
-        return "(No external research is available.)"
-
-    return "\n".join(
-        f"- {item.title}: {item.snippet[:500]}"
-        for item in research[:3]
-    )
