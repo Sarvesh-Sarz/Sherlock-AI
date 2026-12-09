@@ -174,3 +174,23 @@ def test_the_report_carries_the_timing(monkeypatch):
 def test_a_response_without_timing_gives_no_timing(monkeypatch):
     capture(monkeypatch)
     assert investigate().ai_timing is None
+
+
+# ---- Web research is not sent to the model ---------------------------------------------
+
+def test_research_text_is_not_sent_to_the_model_but_is_kept_in_the_report(monkeypatch):
+    from app.models.research_result import ResearchResult
+
+    sent = capture(monkeypatch)
+    plan = InvestigationPlan(problem_description="p", tools_to_execute=[], matched_keywords=[], created_at=datetime.now(timezone.utc))
+    source = ResearchResult(
+        title="Fix Wi-Fi in Windows", url="https://example.com/wifi", snippet="UNIQUE-SNIPPET-TEXT " * 20,
+        source="example.com", retrieved_at=datetime.now(timezone.utc),
+    )
+    report = OllamaReasoner("http://localhost:11434", "m", 30.0).investigate("c1", "my wifi is slow", plan, [WEAK_WIFI], [source])
+
+    user = sent["json"]["messages"][1]["content"]
+    assert "UNIQUE-SNIPPET-TEXT" not in user and "Fix Wi-Fi in Windows" not in user and "RESEARCH" not in user
+    assert "RESEARCH" not in ollama_reasoner._SYSTEM_PROMPT
+    assert report.research_sources == [source]               # still shown, with its source, in the report
+    assert report.research_notice is None
