@@ -116,6 +116,9 @@ def _numbers(entries: list[str]) -> set[float]:
     return {float(token) for entry in entries for token in _NUMBER.findall(entry)}
 
 
-def _short(exc: Exception, limit: int = 120) -> str:
+def _short(exc: Exception, limit: int = 200) -> str:
     text = str(exc) or exc.__class__.__name__
-    return text if len(text) <= limit else text[: limit - 3] + "..."
+    if len(text) <= limit:
+        return text
+    cut = text[:limit].rsplit(" ", 1)[0]  # never end on half a word
+    return cut.rstrip(".,;:") + "..."
