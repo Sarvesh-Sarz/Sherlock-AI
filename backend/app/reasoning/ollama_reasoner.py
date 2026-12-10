@@ -60,6 +60,8 @@ _CONTEXT_TOKENS = 4096
 # load time.
 _KEEP_ALIVE = "30m"
 _MAX_HYPOTHESES = 3
+# How long to wait to *connect* to Ollama (not to wait for an answer).
+_CONNECT_TIMEOUT_SECONDS = 2.0
 
 _SYSTEM_PROMPT = """You are Sherlock AI's diagnostic assistant. You read Windows diagnostic EVIDENCE \
 and suggest PLAUSIBLE contributing factors to the problem the user reported about their own machine.
@@ -206,16 +208,19 @@ class OllamaReasoner(Reasoner):
                         "num_ctx": _CONTEXT_TOKENS,
                     },
                 },
-                timeout=self._timeout_seconds,
+                # Connecting to a local server is instant when it is running, so
+                # a short connect timeout makes "Ollama is not running" fail
+                # fast. The long timeout is only for the model to think.
+                timeout=httpx.Timeout(
+                    self._timeout_seconds, connect=min(_CONNECT_TIMEOUT_SECONDS, self._timeout_seconds)
+                ),
             )
 
             response.raise_for_status()
             body = response.json()
 
         except (httpx.HTTPError, ValueError) as exc:
-            raise OllamaReasoningError(
-                f"Could not reach Ollama at {self._base_url} (model={self._model}): {exc}"
-            ) from exc
+            raise OllamaReasoningError(self._explain_failure(exc)) from exc
 
         content = body.get("message", {}).get("content") if isinstance(body, dict) else None
 
@@ -223,6 +228,19 @@ class OllamaReasoner(Reasoner):
             raise OllamaReasoningError("Ollama's response did not include message.content.")
 
         return content, body
+
+    def _explain_failure(self, exc: Exception) -> str:
+        """A message a person can act on, instead of a raw socket error code."""
+        if isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout)):
+            return f"Ollama is not running at {self._base_url}. Start Ollama and try again."
+        if isinstance(exc, httpx.TimeoutException):
+            return (
+                f"Ollama did not answer within {self._timeout_seconds:g} seconds "
+                f"(model {self._model}); the model may be too slow for this machine."
+            )
+        if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 404:
+            return f"Ollama does not have the model '{self._model}'. Install it with: ollama pull {self._model}"
+        return f"Could not use Ollama at {self._base_url} (model {self._model}): {exc}"
 
 
 def _parse_hypotheses(raw_text: str) -> list[Hypothesis]:
