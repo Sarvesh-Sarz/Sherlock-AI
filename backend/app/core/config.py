@@ -40,10 +40,15 @@ class Settings(BaseSettings):
     # Ollama runs locally, so "configured" just means "reachable at
     # this URL with this model available". If it isn't,
     # `app.api.deps.get_reasoner` falls back to the deterministic
-    # `BaselineReasoner` automatically (see `FallbackReasoner`); these
+    # `BaselineReasoner` automatically (see `HybridReasoner`); these
     # defaults assume a locally-running default Ollama install, not a
     # requirement to have one.
-    ollama_base_url: str = "http://localhost:11434"
+    #
+    # The address is 127.0.0.1, not "localhost", on purpose. Ollama listens
+    # on IPv4 only, but on Windows "localhost" tries IPv6 (::1) first, and a
+    # refused connection there costs about two seconds before IPv4 is tried,
+    # on every request, and twice that when Ollama is not running.
+    ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "llama3.1"
     ollama_timeout_seconds: float = 15.0
 
