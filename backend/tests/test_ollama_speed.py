@@ -194,3 +194,32 @@ def test_research_text_is_not_sent_to_the_model_but_is_kept_in_the_report(monkey
     assert "RESEARCH" not in ollama_reasoner._SYSTEM_PROMPT
     assert report.research_sources == [source]               # still shown, with its source, in the report
     assert report.research_notice is None
+
+
+# ---- The prompt must not contain values the model can copy ----------------------------------
+
+import re
+
+
+def test_the_prompt_contains_no_example_measurements_a_small_model_could_copy():
+    # A real run copied "Signal strength: 62%" straight out of the prompt's own
+    # example instead of reading the evidence. Placeholders only.
+    prompt = ollama_reasoner._SYSTEM_PROMPT
+    concrete = re.findall(r"\d+(?:\.\d+)?\s?(?:%|ms|mbps|gb|mb|ghz|°c?)", prompt, flags=re.IGNORECASE)
+    assert concrete == [], f"example values in the prompt: {concrete}"
+
+
+def test_a_model_that_echoes_the_prompts_own_example_never_gets_a_cause_through(monkeypatch):
+    prompt = ollama_reasoner._SYSTEM_PROMPT
+    example = re.search(r'"supporting_evidence": (\[.*?\])', prompt).group(1)
+    echoed = {"hypotheses": [{"title": "Copied example", "explanation": "e", "supporting_evidence": json.loads(example), "confidence": "high"}]}
+    capture(monkeypatch, echoed)
+
+    report = investigate()
+    assert report.hypotheses == []
+    assert report.review_notes and "Copied example" in report.review_notes[0]
+
+
+def test_the_format_line_uses_placeholders():
+    assert "<what it measures>" in ollama_reasoner._SYSTEM_PROMPT
+    assert "<the number, copied from EVIDENCE>" in ollama_reasoner._SYSTEM_PROMPT
