@@ -71,9 +71,9 @@ Do not repeat them. Add a factor only if the evidence supports something they mi
 
 RULES
 1. Use only facts that appear in EVIDENCE. Never invent or assume a fact.
-2. Every "supporting_evidence" entry must quote a real number from EVIDENCE, for example \
-"Signal strength: 62%". An entry without a number from EVIDENCE is discarded, and a factor \
-with no such entry is discarded.
+2. Every "supporting_evidence" entry must quote a real number from EVIDENCE, copied exactly as \
+it appears there, together with what it measures. An entry without a number from EVIDENCE is \
+discarded, and a factor with no such entry is discarded.
 3. Hedge: say "may be" or "could be contributing". Never state a cause as fact.
 4. Stay inside what the user described. Do not widen it to other devices or scenarios.
 5. If the evidence supports nothing beyond ALREADY FOUND, return {"hypotheses": []}. That is the \
@@ -82,7 +82,7 @@ correct answer when nothing stands out. Never invent a cause to have something t
 
 Respond with ONLY this JSON object:
 {"hypotheses": [{"title": "short title", "explanation": "one hedged sentence", \
-"supporting_evidence": ["Signal strength: 62%"], "confidence": "low" | "medium" | "high"}]}"""
+"supporting_evidence": ["<what it measures>: <the number, copied from EVIDENCE>"], "confidence": "low" | "medium" | "high"}]}"""
 
 _RESPONSE_SCHEMA = {
     "type": "object",
