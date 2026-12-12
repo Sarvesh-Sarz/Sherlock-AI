@@ -17,6 +17,7 @@ that calls it.
 """
 
 import re
+from dataclasses import dataclass
 from collections.abc import Iterable
 from datetime import datetime, timezone
 
@@ -63,7 +64,10 @@ class BaselineReasoner(Reasoner):
             summary=build_summary(problem_description, hypotheses, evidence),
             hypotheses=hypotheses,
             evidence_used=evidence,
-            recommendations=_recommendations_from_signals(signals),
+            # With no findings there is nothing to fix, but the person still has a
+            # problem, so give them the steps that narrow it down.
+            recommendations=_recommendations_from_signals(signals)
+            or _next_steps_when_nothing_is_wrong(problem_description, evidence),
             confidence=overall_confidence(hypotheses),
             research_sources=research,
             research_notice=None if research else NO_RESEARCH_NOTICE,
@@ -174,12 +178,44 @@ def _healthy_network_response_ms(evidence: list[ToolResult]) -> float | None:
     return None
 
 
+@dataclass(frozen=True)
+class _HealthyConnection:
+    """A connection complaint where the measurements themselves look fine.
+
+    `kind` is "speed" (the complaint is about slowness) or "not_reproduced"
+    (anything else: "not working", "keeps dropping"). The numbers are the real
+    readings, so the note and the next steps cite exactly the same facts.
+    """
+
+    kind: str
+    signal: float
+    link_mbps: float
+    response_ms: float | None
+
+
+def _healthy_connection(problem_description: str, evidence: list[ToolResult]) -> _HealthyConnection | None:
+    """Only for connection complaints, and only when the readings were real,
+    successful and healthy, so it never reassures on the basis of a failed or
+    missing measurement."""
+    if not _INTERNET_COMPLAINT.search(problem_description):
+        return None
+
+    wifi = _healthy_wifi(evidence)
+    if wifi is None:
+        return None
+    signal, speed = wifi
+
+    if _SPEED_COMPLAINT.search(problem_description):
+        return _HealthyConnection("speed", signal, speed, _healthy_network_response_ms(evidence))
+
+    response = _healthy_network_response_ms(evidence)
+    if response is None:
+        return None
+    return _HealthyConnection("not_reproduced", signal, speed, response)
+
+
 def _connection_note(problem_description: str, evidence: list[ToolResult]) -> str:
     """Say what healthy connection evidence does and does not show.
-
-    Only used for connection complaints, and only when the readings were
-    real, successful and healthy, so it never reassures on the basis of a
-    failed or missing measurement.
 
     - Speed complaint: link rate is the speed between this PC and the
       router, not the internet speed, so the slowdown may be beyond the link.
@@ -187,30 +223,76 @@ def _connection_note(problem_description: str, evidence: list[ToolResult]) -> st
       reproduce the problem. A snapshot cannot catch an intermittent fault,
       and the report says so rather than inventing a cause.
     """
-    if not _INTERNET_COMPLAINT.search(problem_description):
+    healthy = _healthy_connection(problem_description, evidence)
+    if healthy is None:
         return ""
 
-    wifi = _healthy_wifi(evidence)
-    if wifi is None:
-        return ""
-    signal, speed = wifi
-
-    if _SPEED_COMPLAINT.search(problem_description):
+    if healthy.kind == "speed":
         return (
-            f" The Wi-Fi link itself looked healthy ({signal:.0f}% signal, {speed:g} Mbps link "
-            "rate). Link rate is the speed between this PC and the router, not the speed of "
+            f" The Wi-Fi link itself looked healthy ({healthy.signal:.0f}% signal, {healthy.link_mbps:g} Mbps "
+            "link rate). Link rate is the speed between this PC and the router, not the speed of "
             "your internet connection, so a slowdown may come from beyond the Wi-Fi link, such "
             "as the network's internet service or its limits."
         )
 
-    response = _healthy_network_response_ms(evidence)
-    if response is None:
-        return ""
     return (
-        f" Sherlock could not reproduce a connection problem: Wi-Fi was connected ({signal:.0f}% "
-        f"signal) and the internet check succeeded (first response in {response:.0f} ms). If the "
+        f" Sherlock could not reproduce a connection problem: Wi-Fi was connected ({healthy.signal:.0f}% "
+        f"signal) and the internet check succeeded (first response in {healthy.response_ms:.0f} ms). If the "
         "problem comes and goes, run Sherlock again while it is happening."
     )
+
+
+def _next_steps_when_nothing_is_wrong(problem_description: str, evidence: list[ToolResult]) -> list[Recommendation]:
+    """What to do when the measurements are healthy but the user still has a problem.
+
+    A report with no findings and no recommendations leaves the person with
+    nothing to try. These are not fixes (nothing is known to be broken); they
+    are the steps that separate "this PC" from "the network" and catch a fault
+    that a check made at a good moment cannot show.
+    """
+    healthy = _healthy_connection(problem_description, evidence)
+    if healthy is None:
+        return []
+
+    if healthy.kind == "speed":
+        return [
+            Recommendation(
+                title="Find out whether the slowness is on your network or beyond it",
+                reason=(
+                    f"Based on: Wi-Fi signal {healthy.signal:.0f}% and link rate {healthy.link_mbps:g} Mbps, "
+                    "both healthy."
+                ),
+                steps=[
+                    "Run a speed test, such as fast.com, on this PC and note the result.",
+                    "Run the same test on another device on the same network.",
+                    "If both are slow, the limit is the network or internet service. On your own network, "
+                    "restart the router and test again. On a work or school network, ask IT whether speeds "
+                    "are limited per user.",
+                    "If only this PC is slow, restart it and run Sherlock again.",
+                ],
+                expected_result="You can tell whether the limit is this PC or the network.",
+                priority="medium",
+            )
+        ]
+
+    return [
+        Recommendation(
+            title="Catch the problem while it is happening",
+            reason=(
+                f"Based on: Wi-Fi connected at {healthy.signal:.0f}% signal and the internet check "
+                f"succeeded (first response in {healthy.response_ms:.0f} ms)."
+            ),
+            steps=[
+                "Run Sherlock again the moment the problem happens. A check made while everything works "
+                "cannot show a fault that comes and goes.",
+                "Note exactly what fails: every website, one app, or one device.",
+                "Try the same thing on another device on the same network.",
+                "If only this PC is affected, run Sherlock on it while it is failing and compare the new report.",
+            ],
+            expected_result="A report taken during the fault, which can show what a check made while everything works cannot.",
+            priority="medium",
+        )
+    ]
 
 
 _PRIORITY_BY_CONFIDENCE = {Confidence.HIGH: "high", Confidence.MEDIUM: "medium", Confidence.LOW: "low"}
