@@ -52,6 +52,12 @@ class Settings(BaseSettings):
     ollama_model: str = "llama3.1"
     ollama_timeout_seconds: float = 15.0
 
+    # Master switch for the local AI step. False runs only the rule-based
+    # checks: no call to Ollama is ever made, and an investigation finishes in
+    # a few seconds. Use it for a predictable demo or on a machine without a
+    # model. Override with SHERLOCK_AI_ENABLED.
+    ai_enabled: bool = True
+
     # Where investigations are stored (SQLite). Relative paths resolve from
     # the directory the backend is started in. Use ":memory:" for a
     # throwaway database (tests). Override with SHERLOCK_DATABASE_PATH.
