@@ -91,6 +91,9 @@ def get_reasoner() -> Reasoner:
     `InvestigationService` or anything that calls it.
     """
     settings = get_settings()
+    if not settings.ai_enabled:
+        return BaselineReasoner()
+
     ollama_reasoner = OllamaReasoner(
         base_url=settings.ollama_base_url,
         model=settings.ollama_model,
