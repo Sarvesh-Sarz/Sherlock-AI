@@ -1,5 +1,5 @@
 import { Fingerprint } from 'lucide-react';
-import { STATUS_LABELS } from '../../lib/caseStatus';
+import { useTerms } from '../../lib/useTerms';
 import { EmptyState } from '../ui/EmptyState';
 import type { CaseSummary } from '../../types';
 
@@ -20,10 +20,12 @@ interface RecentCasesProps {
  * Selecting a row reopens that case's full results, trace and report.
  */
 export function RecentCases({ cases, selectedId, isOpening = false, error, onSelect, onRetry }: RecentCasesProps) {
+  const terms = useTerms();
+
   return (
     <section className="w-full" aria-labelledby="recent-cases-heading">
       <h2 id="recent-cases-heading" className="mb-4 text-sm font-medium text-case-muted">
-        Recent Cases
+        {terms.recentHeading}
       </h2>
 
       {error ? (
@@ -42,8 +44,8 @@ export function RecentCases({ cases, selectedId, isOpening = false, error, onSel
       ) : cases.length === 0 ? (
         <EmptyState
           icon={Fingerprint}
-          title="No investigations yet."
-          description="Open a case above and it will show up here."
+          title={terms.recentEmptyTitle}
+          description={terms.recentEmptyDescription}
         />
       ) : (
         <ul className="flex flex-col gap-2">
@@ -65,7 +67,7 @@ export function RecentCases({ cases, selectedId, isOpening = false, error, onSel
                   <span
                     className={`mt-0.5 text-xs ${investigation.status === 'failed' ? 'text-case-danger' : 'text-case-muted'}`}
                   >
-                    {STATUS_LABELS[investigation.status] ?? investigation.status}
+                    {terms.statusLabels[investigation.status] ?? investigation.status}
                   </span>
                 </button>
               </li>
