@@ -1,16 +1,9 @@
-import type { TraceEvent, TraceStage } from '../../types';
+import { useTerms } from '../../lib/useTerms';
+import type { TraceEvent } from '../../types';
 
 interface InvestigationTraceProps {
   trace: TraceEvent[];
 }
-
-const STAGE_LABELS: Record<TraceStage, string> = {
-  plan: 'Plan',
-  collect: 'Collect',
-  assess: 'Assess',
-  research: 'Research',
-  reason: 'Reason',
-};
 
 /**
  * The investigation timeline as plain text: what Sherlock did, in order,
@@ -19,6 +12,8 @@ const STAGE_LABELS: Record<TraceStage, string> = {
  * visual emphasis.
  */
 export function InvestigationTrace({ trace }: InvestigationTraceProps) {
+  const terms = useTerms();
+
   if (trace.length === 0) {
     return null;
   }
@@ -31,12 +26,9 @@ export function InvestigationTrace({ trace }: InvestigationTraceProps) {
     <section aria-labelledby="trace-heading" className="mb-8">
       <div className="mb-3 flex items-baseline justify-between gap-4">
         <h3 id="trace-heading" className="text-sm font-medium text-case-muted">
-          How Sherlock investigated
+          {terms.traceHeading}
         </h3>
-        <p className="text-xs text-case-faint">
-          {rounds} {rounds === 1 ? 'round' : 'rounds'} of checks
-          {followUps > 0 ? `, ${followUps} added by evidence` : ''}
-        </p>
+        <p className="text-xs text-case-faint">{terms.traceSummary(rounds, followUps)}</p>
       </div>
 
       <ol className="divide-y divide-case-border rounded-lg border border-case-border bg-case-surface">
@@ -53,13 +45,14 @@ export function InvestigationTrace({ trace }: InvestigationTraceProps) {
 }
 
 function TraceRow({ event, offset }: { event: TraceEvent; offset: string }) {
+  const terms = useTerms();
   const followUps = stringList(event.details.follow_up_tools);
   const isDecision = event.stage === 'assess' && followUps.length > 0;
   const notRun = event.details.iteration_limit_reached === true ? stringList(event.details.not_run) : [];
 
   return (
     <li className="grid grid-cols-[4.5rem_1fr_auto] gap-x-4 px-5 py-3">
-      <span className="text-sm text-case-text">{STAGE_LABELS[event.stage] ?? event.stage}</span>
+      <span className="text-sm text-case-text">{terms.stageLabels[event.stage] ?? event.stage}</span>
 
       <div className="min-w-0">
         {isDecision ? (
@@ -81,12 +74,13 @@ function TraceRow({ event, offset }: { event: TraceEvent; offset: string }) {
 
 /** Evidence changed the plan: the reason for each added check, in brass. */
 function FollowUp({ event }: { event: TraceEvent }) {
+  const terms = useTerms();
   const reasons = stringList(event.details.reasons);
   const notRun = event.details.iteration_limit_reached === true ? stringList(event.details.not_run) : [];
 
   return (
     <div className="border-l-2 border-case-brass pl-3">
-      <p className="text-sm text-case-brass">The evidence called for more checks:</p>
+      <p className="text-sm text-case-brass">{terms.followUpHeading}</p>
       <ul className="mt-1 flex flex-col gap-1">
         {reasons.map((reason) => {
           const [tool, ...rest] = reason.split(': ');
