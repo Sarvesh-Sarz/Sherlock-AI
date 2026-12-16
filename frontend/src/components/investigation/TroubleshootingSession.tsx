@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useTerms } from '../../lib/useTerms';
 import type {
   Recommendation,
   TroubleshootingSession as TroubleshootingSessionType,
@@ -20,6 +21,7 @@ export function TroubleshootingSession({
   recommendations,
   recommendationIndex,
 }: TroubleshootingSessionProps) {
+  const terms = useTerms();
   const [session, setSession] =
     useState<TroubleshootingSessionType | null>(null);
 
@@ -92,7 +94,7 @@ export function TroubleshootingSession({
     return (
       <div className="mt-5 border-t border-case-border pt-5">
         <p className="text-sm text-case-muted">
-          Starting guided troubleshooting...
+          {terms.walkthroughStarting}
         </p>
       </div>
     );
@@ -116,8 +118,9 @@ export function TroubleshootingSession({
     return (
       <div className="mt-5 border-t border-case-border pt-5">
         <p className="text-sm font-medium text-case-brass">
-          Troubleshooting completed successfully.
+          {terms.walkthroughCompleted}
         </p>
+        <p className="mt-1 text-xs text-case-faint">{terms.walkthroughCompletedNote}</p>
       </div>
     );
   }
@@ -126,7 +129,7 @@ export function TroubleshootingSession({
     return (
       <div className="mt-5 border-t border-case-border pt-5">
         <p className="text-sm font-medium text-case-muted">
-          This troubleshooting path could not be completed.
+          {terms.walkthroughCouldNotComplete}
         </p>
       </div>
     );
@@ -162,7 +165,7 @@ export function TroubleshootingSession({
     <div className="mt-5 border-t border-case-border pt-5">
       <div className="mb-4">
         <p className="font-mono text-xs uppercase tracking-wide text-case-faint">
-          Guided Troubleshooting
+          {terms.walkthroughHeading}
         </p>
 
         <p className="mt-2 text-sm text-case-muted">
@@ -209,4 +212,4 @@ export function TroubleshootingSession({
       </div>
     </div>
   );
-}  
+}  
