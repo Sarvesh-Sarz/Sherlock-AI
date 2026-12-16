@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTerms } from '../../lib/useTerms';
 import type { InvestigationReport } from '../../types';
 import { LabeledValue } from '../ui/LabeledValue';
 import { TroubleshootingSession } from '../investigation/TroubleshootingSession';
@@ -11,12 +12,13 @@ interface InvestigationReportCardProps {
 export function InvestigationReportCard({
   report,
 }: InvestigationReportCardProps) {
+  const terms = useTerms();
   const [selectedRecommendation, setSelectedRecommendation] =
     useState<number | null>(null);
   return (
     <section className="mt-8">
       <h3 className="mb-3 font-mono text-xs uppercase tracking-widest2 text-case-faint">
-        Investigation Report
+        {terms.reportHeading}
       </h3>
 
       <div className="flex flex-col gap-6 rounded-lg border border-case-border bg-case-surface px-5 py-5">
@@ -24,7 +26,7 @@ export function InvestigationReportCard({
         {/* Summary */}
         <div>
           <h4 className="mb-2 text-sm font-medium text-case-text">
-            Summary
+            {terms.summary}
           </h4>
 
           <p className="text-sm leading-6 text-case-muted">
@@ -33,7 +35,7 @@ export function InvestigationReportCard({
 
           {report.review_notes && report.review_notes.length > 0 ? (
             <div className="mt-3 border-l-2 border-case-border-strong pl-3">
-              <p className="text-xs text-case-faint">Evidence check</p>
+              <p className="text-xs text-case-faint">{terms.evidenceCheck}</p>
               <ul className="mt-1 flex flex-col gap-1">
                 {report.review_notes.map((note) => (
                   <li key={note} className="text-xs leading-5 text-case-muted">
@@ -48,17 +50,17 @@ export function InvestigationReportCard({
         {/* Overall confidence */}
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
           <LabeledValue
-            label="Confidence"
+            label={terms.confidence}
             value={capitalize(report.confidence)}
           />
 
           <LabeledValue
-            label="Reasoning Method"
+            label={terms.reasoningMethod}
             value={report.reasoning_method}
           />
 
           <LabeledValue
-            label="Generated"
+            label={terms.generated}
             value={formatDate(report.created_at)}
           />
         </div>
@@ -67,7 +69,7 @@ export function InvestigationReportCard({
         {report.hypotheses.length > 0 ? (
           <div>
             <h4 className="mb-3 text-sm font-medium text-case-text">
-              Hypotheses
+              {terms.hypotheses}
             </h4>
 
             <div className="flex flex-col gap-3">
@@ -93,7 +95,7 @@ export function InvestigationReportCard({
                   {hypothesis.supporting_evidence.length > 0 ? (
                     <div className="mb-3">
                       <p className="mb-1 text-xs uppercase tracking-wide text-case-faint">
-                        Supporting Evidence
+                        {terms.supportingEvidence}
                       </p>
 
                       <ul className="list-disc space-y-1 pl-5 text-sm text-case-muted">
@@ -107,7 +109,7 @@ export function InvestigationReportCard({
                   {hypothesis.contradicting_evidence.length > 0 ? (
                     <div>
                       <p className="mb-1 text-xs uppercase tracking-wide text-case-faint">
-                        Contradicting Evidence
+                        {terms.contradictingEvidence}
                       </p>
 
                       <ul className="list-disc space-y-1 pl-5 text-sm text-case-muted">
@@ -127,7 +129,7 @@ export function InvestigationReportCard({
         {report.recommendations.length > 0 ? (
           <div>
             <h4 className="mb-3 text-sm font-medium text-case-text">
-              Recommendations
+              {terms.recommendations}
             </h4>
 
             <div className="flex flex-col gap-3">
@@ -152,7 +154,7 @@ export function InvestigationReportCard({
 
                   <div className="mb-4">
                     <p className="mb-2 text-xs uppercase tracking-wide text-case-faint">
-                      What to do
+                      {terms.whatToDo}
                     </p>
 
                     <ol className="list-decimal space-y-2 pl-5 text-sm leading-6 text-case-muted">
@@ -164,7 +166,7 @@ export function InvestigationReportCard({
 
                   <div>
                     <p className="mb-1 text-xs uppercase tracking-wide text-case-faint">
-                      Expected Result
+                      {terms.expectedResult}
                     </p>
 
                     <p className="text-sm text-case-muted">
@@ -181,7 +183,7 @@ export function InvestigationReportCard({
                     }}
                     className="relative z-[9999] mt-5 cursor-pointer rounded-md border border-case-brass px-4 py-2 text-sm font-medium text-case-brass transition hover:bg-case-brass hover:text-case-surface"
                   >
-                    Troubleshoot This Recommendation
+                    {terms.troubleshootButton}
                   </button>
                 </div>
               ))}
@@ -201,7 +203,7 @@ export function InvestigationReportCard({
         {report.research_sources.length > 0 ? (
           <div>
             <h4 className="mb-3 text-sm font-medium text-case-text">
-              Research Sources
+              {terms.researchSources}
             </h4>
 
             <div className="flex flex-col gap-2">
