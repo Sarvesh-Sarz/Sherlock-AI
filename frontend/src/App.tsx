@@ -6,6 +6,8 @@ import { InvestigationForm } from './components/landing/InvestigationForm';
 import { InvestigationResults } from './components/landing/InvestigationResults';
 import { RecentCases } from './components/landing/RecentCases';
 import { ErrorBanner } from './components/ui/ErrorBanner';
+import { TermsProvider } from './lib/TermsProvider';
+import { loadMode, saveMode } from './lib/modeStorage';
 import {
   getInvestigation,
   InvestigationApiError,
@@ -19,7 +21,7 @@ function describe(err: unknown, fallback: string): string {
 }
 
 function App() {
-  const [mode, setMode] = useState<InterfaceMode>('sherlock');
+  const [mode, setMode] = useState<InterfaceMode>(loadMode);
   const [problemDescription, setProblemDescription] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [result, setResult] = useState<InvestigationResult | null>(null);
@@ -57,6 +59,11 @@ function App() {
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     resultsRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
   }, [scrollTick]);
+
+  function handleModeChange(next: InterfaceMode) {
+    setMode(next);
+    saveMode(next);
+  }
 
   async function handleStartInvestigation(description: string) {
     const request = ++latestRequest.current;
@@ -103,9 +110,10 @@ function App() {
   }
 
   return (
+    <TermsProvider mode={mode}>
     <div className="min-h-screen bg-case-bg">
       <TopBar>
-        <ModeToggle value={mode} onChange={setMode} />
+        <ModeToggle value={mode} onChange={handleModeChange} />
       </TopBar>
 
       <main className="mx-auto flex max-w-content flex-col items-center gap-16 px-6 pb-24 pt-16 sm:pt-24">
@@ -136,6 +144,7 @@ function App() {
         />
       </main>
     </div>
+    </TermsProvider>
   );
 }
 
