@@ -5,10 +5,12 @@ import sys
 import tomllib
 from pathlib import Path
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.deps import get_investigation_repository, get_reasoner
+import app.api.deps as deps
+from app.api.deps import get_reasoner
 from app.core.config import Settings, get_settings
 from app.main import create_app
 from app.reasoning.baseline_reasoner import BaselineReasoner
@@ -17,19 +19,46 @@ from app.reasoning.hybrid_reasoner import HybridReasoner
 BACKEND = Path(__file__).resolve().parents[1]
 
 
+def _clear_caches():
+    """Drop every cached dependency, so nothing built under one setting leaks into the next test."""
+    get_settings.cache_clear()
+    for value in vars(deps).values():
+        if hasattr(value, "cache_clear"):
+            value.cache_clear()
+
+
 @pytest.fixture
 def configured(monkeypatch):
-    """Rebuild the cached settings and reasoner around an environment change, then restore them."""
+    """Rebuild every cached dependency around an environment change, then restore them."""
 
     def apply(value):
         monkeypatch.setenv("SHERLOCK_AI_ENABLED", value)
-        for cached in (get_settings, get_reasoner, get_investigation_repository):
-            cached.cache_clear()
+        _clear_caches()
 
     yield apply
     monkeypatch.undo()
-    for cached in (get_settings, get_reasoner, get_investigation_repository):
-        cached.cache_clear()
+    _clear_caches()
+
+
+def record_posts(monkeypatch):
+    """Record every httpx.post URL; each one then fails as if offline.
+
+    `httpx.post` is shared by everything that goes out over HTTP: the Ollama
+    reasoner AND the Tavily web researcher. So "no call to Ollama" has to be
+    judged by the endpoint called, never by "httpx.post was used".
+    """
+    posted = []
+
+    def fake_post(url, *args, **kwargs):
+        posted.append(url)
+        raise httpx.ConnectError("offline in tests")
+
+    monkeypatch.setattr("app.reasoning.ollama_reasoner.httpx.post", fake_post)
+    return posted
+
+
+def ollama_calls(posted):
+    return [url for url in posted if "/api/chat" in url]
 
 
 # ---- The switch ---------------------------------------------------------------------
@@ -52,16 +81,38 @@ def test_turning_it_on_explicitly_keeps_the_hybrid(configured, value):
 
 
 def test_with_the_ai_off_no_call_to_ollama_is_ever_made(configured, monkeypatch):
-    calls = []
-    monkeypatch.setattr("app.reasoning.ollama_reasoner.httpx.post", lambda *a, **k: calls.append(a) or pytest.fail("Ollama was called"))
+    posted = record_posts(monkeypatch)
     configured("false")
 
     body = TestClient(create_app()).post("/investigation/start", json={"problem_description": "my laptop is slow"}).json()
 
-    assert calls == []
+    assert ollama_calls(posted) == []
     assert body["status"] == "resolved"
     assert body["report"]["reasoning_method"] == "deterministic_baseline"
     assert not any("AI model could not be used" in note for note in body["report"]["review_notes"])  # not an error, a choice
+
+
+def test_a_configured_web_researcher_is_not_mistaken_for_an_ollama_call(configured, monkeypatch):
+    # The failure this guards against: on a machine with a Tavily key, research also
+    # goes out through httpx.post, and an earlier version of the test blamed Ollama.
+    posted = record_posts(monkeypatch)
+    monkeypatch.setenv("SHERLOCK_TAVILY_API_KEY", "tvly-test-key")
+    configured("false")
+
+    TestClient(create_app()).post("/investigation/start", json={"problem_description": "my laptop is slow"})
+
+    assert any("tavily" in url for url in posted), "the web researcher should have used httpx.post here"
+    assert ollama_calls(posted) == [], "AI is off, so Ollama's endpoint must never be called"
+
+
+def test_with_the_ai_on_ollama_really_is_called(configured, monkeypatch):
+    # The other half of the contract: the switch changes behaviour, in both directions.
+    posted = record_posts(monkeypatch)
+    configured("true")
+
+    TestClient(create_app()).post("/investigation/start", json={"problem_description": "my laptop is slow"})
+
+    assert len(ollama_calls(posted)) == 1
 
 
 def test_with_the_ai_on_but_unreachable_the_report_says_so(configured):
