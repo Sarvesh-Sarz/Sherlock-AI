@@ -1,4 +1,4 @@
-import { STATUS_LABELS } from '../../lib/caseStatus';
+import { useTerms } from '../../lib/useTerms';
 import type { InvestigationResult } from '../../types';
 import { InvestigationReportCard } from './InvestigationReportCard';
 import { LabeledValue } from '../ui/LabeledValue';
@@ -16,27 +16,29 @@ interface InvestigationResultsProps {
  * response; nothing here is inferred or fabricated.
  */
 export function InvestigationResults({ result }: InvestigationResultsProps) {
+  const terms = useTerms();
+
   return (
     <section className="w-full">
-      <h2 className="mb-4 text-sm font-medium text-case-muted">Investigation Results</h2>
+      <h2 className="mb-4 text-sm font-medium text-case-muted">{terms.resultsHeading}</h2>
 
       <div className="mb-6 flex flex-col gap-4 rounded-lg border border-case-border bg-case-surface px-5 py-5">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <LabeledValue label="Case ID" value={result.case_id} mono />
-          <LabeledValue label="Status" value={STATUS_LABELS[result.status] ?? result.status} />
-          <LabeledValue label="Started" value={formatDate(result.created_at)} />
+          <LabeledValue label={terms.caseId} value={result.case_id} mono />
+          <LabeledValue label={terms.status} value={terms.statusLabels[result.status] ?? result.status} />
+          <LabeledValue label={terms.started} value={formatDate(result.created_at)} />
         </div>
-        <LabeledValue label="Problem Description" value={result.problem_description} />
+        <LabeledValue label={terms.complaint} value={result.problem_description} />
       </div>
 
       <InvestigationTrace trace={result.trace ?? []} />
 
       <h3 className="mb-3 font-mono text-xs uppercase tracking-widest2 text-case-faint">
-        Evidence
+        {terms.evidenceHeading}
       </h3>
 
       {result.evidence.length === 0 ? (
-        <p className="text-sm text-case-muted">No evidence was collected for this case.</p>
+        <p className="text-sm text-case-muted">{terms.noEvidence}</p>
       ) : (
         <div className="flex flex-col gap-3">
           {result.evidence.map((toolResult, index) => (
