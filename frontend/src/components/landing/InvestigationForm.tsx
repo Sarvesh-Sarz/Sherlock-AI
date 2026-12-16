@@ -1,4 +1,5 @@
 import type { FormEvent } from 'react';
+import { useTerms } from '../../lib/useTerms';
 import { Loader2, Search } from 'lucide-react';
 import { Button } from '../ui/Button';
 
@@ -21,6 +22,7 @@ export function InvestigationForm({
   onSubmit,
   isSubmitting = false,
 }: InvestigationFormProps) {
+  const terms = useTerms();
   const isEmpty = value.trim().length === 0;
 
   function handleSubmit(event: FormEvent) {
@@ -36,7 +38,7 @@ export function InvestigationForm({
           htmlFor="problem-description"
           className="mb-3 block text-center text-lg text-case-text"
         >
-          What seems to be the problem today?
+          {terms.formPrompt}
         </label>
         <div className="flex items-start gap-3 rounded-lg border border-case-border bg-case-surface px-4 py-4 transition-colors duration-150 focus-within:border-case-border-strong">
           <Search className="mt-0.5 h-4 w-4 shrink-0 text-case-faint" strokeWidth={1.5} aria-hidden="true" />
@@ -57,10 +59,10 @@ export function InvestigationForm({
         {isSubmitting ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} aria-hidden="true" />
-            Investigating…
+            {terms.startButtonBusy}
           </>
         ) : (
-          'Start Investigation'
+          terms.startButton
         )}
       </Button>
     </form>
