@@ -6,6 +6,17 @@ import os
 # its cached settings) are imported.
 os.environ["SHERLOCK_DATABASE_PATH"] = ":memory:"
 
+# Tests must behave the same on every machine, so they must never read the
+# developer's own configuration: a real Tavily key (which makes research call
+# out through httpx), AI switched off, a different Ollama address, and so on.
+# Drop any SHERLOCK_* variables from the shell, and stop Settings reading .env.
+for _name in [n for n in os.environ if n.startswith("SHERLOCK_") and n != "SHERLOCK_DATABASE_PATH"]:
+    del os.environ[_name]
+
+from app.core.config import Settings  # noqa: E402
+
+Settings.model_config["env_file"] = None
+
 import pytest
 from fastapi.testclient import TestClient
 
