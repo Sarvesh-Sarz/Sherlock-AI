@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.models.troubleshooting_session import TroubleshootingSession
 
 from app.models.investigation import CaseStatus, CaseSummary, Investigation
+from app.models.recheck import Recheck
 from app.models.tool_result import ToolResult
 from app.models.trace import TraceEvent
 from app.models.investigation_report import InvestigationReport
@@ -44,6 +45,7 @@ class InvestigationResponse(BaseModel):
     report: InvestigationReport | None = None
     troubleshooting_session: TroubleshootingSession | None = None
     trace: list[TraceEvent] = Field(default_factory=list)
+    rechecks: list[Recheck] = Field(default_factory=list)
     message: str | None = None
 
     @classmethod
@@ -57,6 +59,7 @@ class InvestigationResponse(BaseModel):
             report=investigation.report,
             troubleshooting_session=investigation.troubleshooting_session,
             trace=investigation.trace,
+            rechecks=investigation.rechecks,
         )
 
 
@@ -73,6 +76,7 @@ class InvestigationStatus(BaseModel):
     report: InvestigationReport | None = None
     troubleshooting_session: TroubleshootingSession | None = None
     trace: list[TraceEvent] = Field(default_factory=list)
+    rechecks: list[Recheck] = Field(default_factory=list)
 
     @classmethod
     def from_domain(cls, investigation: Investigation) -> "InvestigationStatus":
@@ -87,6 +91,7 @@ class InvestigationStatus(BaseModel):
             report=investigation.report,
             troubleshooting_session=investigation.troubleshooting_session,
             trace=investigation.trace,
+            rechecks=investigation.rechecks,
         )
 
 
