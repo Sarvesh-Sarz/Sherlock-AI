@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { CaseStatus, InterfaceMode, TraceStage } from '../types';
+import type { CaseStatus, InterfaceMode, RecheckOutcome, RecheckStatus, TraceStage } from '../types';
 import { MAIN_TAGLINE, TERMS } from './terms';
 import type { Terms } from './terms';
 
 const MODES: InterfaceMode[] = ['professional', 'sherlock'];
 const STATUSES: CaseStatus[] = ['received', 'planning', 'investigating', 'reasoning', 'reporting', 'resolved', 'failed'];
 const STAGES: TraceStage[] = ['plan', 'collect', 'assess', 'research', 'reason'];
+const OUTCOMES: RecheckOutcome[] = ['cleared', 'partly_cleared', 'still_present', 'new_findings', 'nothing_flagged', 'could_not_verify'];
+const RECHECK_STATUSES: RecheckStatus[] = ['cleared', 'still_present', 'unknown', 'new'];
 
 /** Every plain-text label in a vocabulary, flattened, with where it came from. */
 function labels(terms: Terms): Array<[string, string]> {
@@ -82,7 +84,7 @@ describe('a voice never makes a result sound more certain than it is', () => {
   it.each(MODES)('%s does not claim finishing the steps solved anything', (mode) => {
     const t = TERMS[mode];
     expect(t.walkthroughCompleted).not.toMatch(/success|solved|fixed|resolved|worked/i);
-    expect(t.walkthroughCompletedNote).toMatch(/does not check/i);
+    expect(t.walkthroughCompletedNote).toMatch(/has not (yet )?checked/i);   // and points at the re-check instead of a dead end
   });
 });
 
@@ -104,5 +106,47 @@ describe('the trace summary line', () => {
     const text = TERMS[mode].traceSummary(4, 2);
     expect(text).toContain('4');
     expect(text).toContain('2');
+  });
+});
+
+describe('the re-check wording', () => {
+  it.each(MODES)('%s labels every outcome and every finding status', (mode) => {
+    const t = TERMS[mode];
+    expect(Object.keys(t.recheckOutcomeLabels).sort()).toEqual([...OUTCOMES].sort());
+    expect(Object.keys(t.recheckStatusLabels).sort()).toEqual([...RECHECK_STATUSES].sort());
+    for (const label of [...Object.values(t.recheckOutcomeLabels), ...Object.values(t.recheckStatusLabels)]) {
+      expect(label.trim()).not.toBe('');
+    }
+  });
+
+  it.each(MODES)('%s never claims the problem is fixed: a clear reading is not a cure', (mode) => {
+    const t = TERMS[mode];
+    const claims = /\b(fixed|solved|resolved|success(ful)?|cured|worked|repaired)\b/i;
+    for (const label of [...Object.values(t.recheckOutcomeLabels), ...Object.values(t.recheckStatusLabels), t.recheckHeading, t.recheckButton]) {
+      expect(label, `${mode}: "${label}"`).not.toMatch(claims);
+    }
+  });
+
+  it.each(MODES)('%s never makes an unmeasured result sound clear', (mode) => {
+    // A tool that could not be measured again is unknown, not healthy.
+    const t = TERMS[mode];
+    const soundsClear = /\b(gone|cleared|no longer|healthy|fine|normal|ok)\b/i;
+    expect(t.recheckStatusLabels.unknown).not.toMatch(soundsClear);
+    expect(t.recheckOutcomeLabels.could_not_verify).not.toMatch(soundsClear);
+  });
+
+  it.each(MODES)('%s tells a new finding apart from a remaining one', (mode) => {
+    const t = TERMS[mode];
+    expect(t.recheckStatusLabels.new).not.toBe(t.recheckStatusLabels.still_present);
+    expect(t.recheckOutcomeLabels.new_findings).not.toBe(t.recheckOutcomeLabels.still_present);
+  });
+
+  it('the two voices differ for the heading and the button', () => {
+    expect(TERMS.sherlock.recheckHeading).not.toBe(TERMS.professional.recheckHeading);
+    expect(TERMS.sherlock.recheckButton).not.toBe(TERMS.professional.recheckButton);
+  });
+
+  it.each(MODES)('%s: finishing the guided steps points at the re-check', (mode) => {
+    expect(TERMS[mode].walkthroughCompletedNote.toLowerCase()).toMatch(/check again|second look/);
   });
 });
