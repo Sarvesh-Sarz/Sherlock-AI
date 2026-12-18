@@ -19,7 +19,7 @@ Deliberately simple threshold rules, not scoring or ML: this is the
 AI reasoning model.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from app.models.investigation_report import Confidence
 from app.models.tool_result import ToolResult, ToolStatus
@@ -68,6 +68,8 @@ class Signal:
     action: str = ""
     steps: tuple[str, ...] = ()
     expected_result: str = ""
+    # The tool whose reading raised this finding. Set by `detect_signals`.
+    tool: str = ""
 
 
 def detect_signals(evidence: list[ToolResult]) -> list[Signal]:
@@ -89,6 +91,8 @@ def detect_signals(evidence: list[ToolResult]) -> list[Signal]:
     for result in evidence:
         if result.status != ToolStatus.SUCCESS:
             continue
+
+        first_new = len(signals)
 
         if result.tool_name == "disk":
             signals.extend(_disk_signals(result))
@@ -114,6 +118,10 @@ def detect_signals(evidence: list[ToolResult]) -> list[Signal]:
             signal = _temperature_signal(result)
             if signal is not None:
                 signals.append(signal)
+
+        # Remember which tool raised each finding, so a re-check knows what it must
+        # measure again before it may call anything "no longer detected".
+        signals[first_new:] = [replace(signal, tool=result.tool_name) for signal in signals[first_new:]]
 
     return signals
 
