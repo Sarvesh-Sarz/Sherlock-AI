@@ -1,4 +1,4 @@
-import type { CaseStatus, InterfaceMode, TraceStage } from '../types';
+import type { CaseStatus, InterfaceMode, RecheckOutcome, RecheckStatus, TraceStage } from '../types';
 
 /**
  * The interface's two voices.
@@ -62,6 +62,17 @@ export interface Terms {
   /** Finishing the steps is not proof the problem is gone, and Sherlock does not check. */
   walkthroughCompletedNote: string;
   walkthroughCouldNotComplete: string;
+
+  recheckHeading: string;
+  recheckIntro: string;
+  recheckButton: string;
+  recheckButtonBusy: string;
+  recheckFirst: string;
+  recheckNow: string;
+  recheckChecked: string;
+  /** "Cleared" is about the measurement, never "fixed": none of these may claim the problem is solved. */
+  recheckOutcomeLabels: Record<RecheckOutcome, string>;
+  recheckStatusLabels: Record<RecheckStatus, string>;
 }
 
 /** The brand's main slogan, shown in both modes. */
@@ -124,8 +135,31 @@ const PROFESSIONAL: Terms = {
   walkthroughStarting: 'Starting guided troubleshooting...',
   walkthroughCompleted: 'All steps completed.',
   walkthroughCompletedNote:
-    'Sherlock does not check whether this solved the problem. Run a new investigation to compare.',
+    'Sherlock has not checked whether this solved the problem yet. Use Check again now, below, to compare.',
   walkthroughCouldNotComplete: 'This troubleshooting path could not be completed.',
+
+  recheckHeading: 'Re-check',
+  recheckIntro:
+    'Measure again and compare with the first check. Run it after trying the steps, or while the problem is happening.',
+  recheckButton: 'Check again now',
+  recheckButtonBusy: 'Checking…',
+  recheckFirst: 'First check',
+  recheckNow: 'Now',
+  recheckChecked: 'Checked',
+  recheckOutcomeLabels: {
+    cleared: 'No longer detected',
+    partly_cleared: 'Partly cleared',
+    still_present: 'Still detected',
+    new_findings: 'New findings',
+    nothing_flagged: 'Nothing flagged',
+    could_not_verify: 'Could not verify',
+  },
+  recheckStatusLabels: {
+    cleared: 'No longer detected',
+    still_present: 'Still detected',
+    unknown: 'Could not re-measure',
+    new: 'New',
+  },
 };
 
 const SHERLOCK: Terms = {
@@ -183,8 +217,31 @@ const SHERLOCK: Terms = {
   walkthroughStarting: 'Preparing the walkthrough...',
   walkthroughCompleted: 'All steps followed.',
   walkthroughCompletedNote:
-    'Sherlock does not check whether this solved the problem. Open a new case to compare.',
+    'Sherlock has not yet checked whether this solved the matter. Take a second look, below, to compare.',
   walkthroughCouldNotComplete: 'This lead could not be followed through.',
+
+  recheckHeading: 'A Second Look',
+  recheckIntro:
+    'Look again and compare with the first inquiry. Do it after trying the steps, or while the trouble is happening.',
+  recheckButton: 'Take a second look',
+  recheckButtonBusy: 'Looking again…',
+  recheckFirst: 'First look',
+  recheckNow: 'Now',
+  recheckChecked: 'Examined',
+  recheckOutcomeLabels: {
+    cleared: 'The clue is gone',
+    partly_cleared: 'Some clues remain',
+    still_present: 'The clue remains',
+    new_findings: 'A new clue turned up',
+    nothing_flagged: 'Nothing on the second look',
+    could_not_verify: 'Inconclusive',
+  },
+  recheckStatusLabels: {
+    cleared: 'Gone',
+    still_present: 'Remains',
+    unknown: 'Could not re-examine',
+    new: 'New clue',
+  },
 };
 
 export const TERMS: Record<InterfaceMode, Terms> = {
