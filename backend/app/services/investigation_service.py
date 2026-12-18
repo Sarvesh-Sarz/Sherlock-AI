@@ -18,17 +18,20 @@ as optional collaborators so that wiring point doesn't move later.
 """
 
 import logging
+from datetime import datetime, timezone
 
 from app.engine.memory import Memory
 from app.engine.report_generator import ReportGenerator
 from app.engine.investigation_graph import InvestigationGraph
 from app.models.investigation import CaseStatus, CaseSummary, Investigation
 from app.models.investigation_plan import InvestigationPlan
+from app.models.recheck import Recheck
 from app.models.research_result import ResearchResult
 from app.planner.planner import Planner
 from app.reasoning.baseline_reasoner import BaselineReasoner
 from app.reasoning.query_builder import build_research_queries
 from app.reasoning.reasoner import Reasoner
+from app.reasoning.recheck import build_recheck
 from app.repositories.investigation_repository import InvestigationRepository
 from app.research.researcher import Researcher, UnconfiguredResearcher
 from app.schemas.investigation import InvestigationRequest
@@ -41,6 +44,14 @@ from app.models.troubleshooting_session import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+class CaseNotFoundError(ValueError):
+    """No investigation exists with the requested case id."""
+
+
+class NothingToRecheckError(ValueError):
+    """The case has no collected evidence, so there is nothing to measure again."""
 
 
 class InvestigationService:
@@ -126,6 +137,36 @@ class InvestigationService:
     def list_recent_investigations(self, limit: int = 20) -> list[CaseSummary]:
         """Summaries of the most recent cases, newest first."""
         return self._repository.list_recent(limit)
+
+    def recheck(self, case_id: str) -> Recheck:
+        """Measure again and compare with the first check.
+
+        Re-runs exactly the tools the case used, including any that the evidence
+        called for mid-investigation, so the comparison is like for like. The
+        original evidence, report, and status are never touched: a re-check is
+        added to the case's history. It does not research and does not use the AI.
+        """
+        investigation = self._repository.get(case_id)
+        if investigation is None:
+            raise CaseNotFoundError(f"Investigation {case_id} was not found.")
+
+        tools = list(dict.fromkeys(item.tool_name for item in investigation.evidence))
+        if not tools:
+            raise NothingToRecheckError(
+                f"Investigation {case_id} collected no evidence, so there is nothing to measure again."
+            )
+
+        plan = InvestigationPlan(
+            problem_description=investigation.problem_description,
+            tools_to_execute=tools,
+            matched_keywords=[],
+            created_at=datetime.now(timezone.utc),
+        )
+        recheck = build_recheck(before=investigation.evidence, after=self._tool_manager.execute(plan))
+
+        investigation.add_recheck(recheck)
+        self._repository.update(investigation)
+        return recheck
 
     def get_investigation(self, case_id: str) -> Investigation | None:
         """Look up an investigation by ID. Returns None if it doesn't exist."""
