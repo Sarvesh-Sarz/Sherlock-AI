@@ -154,6 +154,42 @@ export interface TraceEvent {
   details: Record<string, unknown>;
 }
 
+/** Mirrors `app.models.recheck.RecheckStatus`. */
+export type RecheckStatus = 'cleared' | 'still_present' | 'unknown' | 'new';
+
+/** Mirrors `app.models.recheck.RecheckOutcome`. */
+export type RecheckOutcome =
+  | 'cleared'
+  | 'partly_cleared'
+  | 'still_present'
+  | 'new_findings'
+  | 'nothing_flagged'
+  | 'could_not_verify';
+
+/** One finding, compared between the first check and a re-check. */
+export interface RecheckItem {
+  title: string;
+  status: RecheckStatus;
+  /** The reading that raised it in the first check. */
+  before: string | null;
+  /** The reading now, when it is detected again. */
+  after: string | null;
+}
+
+/**
+ * Mirrors `app.models.recheck.Recheck` from `POST /investigation/{id}/recheck`.
+ * "cleared" means the measurement no longer raises the finding. It never
+ * means the problem is fixed, and a tool that could not be measured again is
+ * "unknown", never "cleared".
+ */
+export interface Recheck {
+  checked_at: string;
+  outcome: RecheckOutcome;
+  summary: string;
+  items: RecheckItem[];
+  evidence: ToolResult[];
+}
+
 /**
  * Mirrors `InvestigationResponse` from `POST /investigation/start`
  * (and, with the same fields present, `InvestigationStatus` from
@@ -167,6 +203,7 @@ export interface InvestigationResult {
   evidence: ToolResult[];
   report?: InvestigationReport;
   trace?: TraceEvent[];
+  rechecks?: Recheck[];
   message?: string;
 }
 
