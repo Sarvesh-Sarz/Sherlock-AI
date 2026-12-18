@@ -1,15 +1,20 @@
-"""POST /investigation/start, GET /investigation, GET /investigation/{case_id}."""
+"""POST /investigation/start, GET /investigation, GET /investigation/{case_id}, POST /investigation/{case_id}/recheck."""
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.api.deps import get_investigation_service
+from app.models.recheck import Recheck
 from app.schemas.investigation import (
     InvestigationRequest,
     InvestigationResponse,
     InvestigationStatus,
     InvestigationSummary,
 )
-from app.services.investigation_service import InvestigationService
+from app.services.investigation_service import (
+    CaseNotFoundError,
+    InvestigationService,
+    NothingToRecheckError,
+)
 
 router = APIRouter()
 
@@ -59,3 +64,21 @@ def get_investigation(
             detail=f"No investigation found with case_id '{case_id}'.",
         )
     return InvestigationStatus.from_domain(investigation)
+
+
+@router.post(
+    "/{case_id}/recheck",
+    response_model=Recheck,
+    status_code=status.HTTP_201_CREATED,
+    summary="Measure again and compare with the first check",
+)
+def recheck_investigation(
+    case_id: str,
+    service: InvestigationService = Depends(get_investigation_service),
+) -> Recheck:
+    try:
+        return service.recheck(case_id)
+    except CaseNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except NothingToRecheckError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
