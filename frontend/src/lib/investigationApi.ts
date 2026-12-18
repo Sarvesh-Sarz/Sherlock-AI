@@ -1,6 +1,7 @@
 import type {
   CaseSummary,
   InvestigationResult,
+  Recheck,
   StepResult,
   TroubleshootingSession,
 } from '../types';
@@ -58,7 +59,16 @@ export async function startInvestigation(problemDescription: string): Promise<In
  * GET /investigation — the most recent cases, newest first (summaries only).
  */
 export async function listInvestigations(limit = 20): Promise<CaseSummary[]> {
-  return getJson<CaseSummary[]>(`/investigation?limit=${limit}`, 'the list of recent cases');
+  return requestJson<CaseSummary[]>(`/investigation?limit=${limit}`, 'the list of recent cases');
+}
+
+/**
+ * POST /investigation/{case_id}/recheck — measure again with the same tools and
+ * compare with the first check. The case's original evidence and report are
+ * never changed; the result is added to its history.
+ */
+export async function recheckInvestigation(caseId: string): Promise<Recheck> {
+  return requestJson<Recheck>(`/investigation/${encodeURIComponent(caseId)}/recheck`, 'the re-check', { method: 'POST' });
 }
 
 /**
@@ -66,13 +76,13 @@ export async function listInvestigations(limit = 20): Promise<CaseSummary[]> {
  * evidence, trace and report. Same shape the results view already renders.
  */
 export async function getInvestigation(caseId: string): Promise<InvestigationResult> {
-  return getJson<InvestigationResult>(`/investigation/${encodeURIComponent(caseId)}`, 'that investigation');
+  return requestJson<InvestigationResult>(`/investigation/${encodeURIComponent(caseId)}`, 'that investigation');
 }
 
-async function getJson<T>(path: string, what: string): Promise<T> {
+async function requestJson<T>(path: string, what: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`);
+    response = await fetch(`${API_BASE_URL}${path}`, init);
   } catch {
     throw new InvestigationApiError(
       `Couldn't reach Sherlock's backend at ${API_BASE_URL}. Make sure it's running and try again.`,
