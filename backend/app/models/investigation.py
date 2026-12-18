@@ -16,6 +16,7 @@ from app.models.troubleshooting_session import TroubleshootingSession
 
 from app.models.investigation_plan import InvestigationPlan
 from app.models.investigation_report import InvestigationReport
+from app.models.recheck import Recheck
 from app.models.tool_result import ToolResult
 from app.models.trace import TraceEvent
 
@@ -65,6 +66,7 @@ class Investigation:
     report: InvestigationReport | None = None
     troubleshooting_session: TroubleshootingSession | None = None
     trace: list[TraceEvent] = field(default_factory=list)
+    rechecks: list[Recheck] = field(default_factory=list)
 
     @classmethod
     def new(cls, problem_description: str) -> "Investigation":
@@ -110,6 +112,11 @@ class Investigation:
     def set_report(self, report: InvestigationReport) -> None:
         self.report = report
 
+    def add_recheck(self, recheck: Recheck) -> None:
+        """Record another measurement of the same machine. The first check is never altered."""
+        self.rechecks.append(recheck)
+        self.updated_at = datetime.now(timezone.utc)
+
     def set_trace(self, trace: list[TraceEvent]) -> None:
         """Attach the investigation timeline recorded by the graph."""
         self.trace = list(trace)
@@ -122,4 +129,4 @@ class Investigation:
         """Attach or replace the investigation's troubleshooting session."""
 
         self.troubleshooting_session = session
-        self.updated_at = datetime.now(timezone.utc)
+        self.updated_at = datetime.now(timezone.utc)
