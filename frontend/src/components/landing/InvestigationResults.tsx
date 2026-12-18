@@ -3,6 +3,7 @@ import type { InvestigationResult } from '../../types';
 import { InvestigationReportCard } from './InvestigationReportCard';
 import { LabeledValue } from '../ui/LabeledValue';
 import { InvestigationTrace } from './InvestigationTrace';
+import { RecheckPanel } from './RecheckPanel';
 import { ToolResultCard } from './ToolResultCard';
 
 interface InvestigationResultsProps {
@@ -51,6 +52,11 @@ export function InvestigationResults({ result }: InvestigationResultsProps) {
       )}
       {result.report ? (
         <InvestigationReportCard report={result.report} />
+      ) : null}
+
+      {/* A re-check measures the same tools again, so it needs a case that collected some evidence. */}
+      {result.evidence.length > 0 ? (
+        <RecheckPanel caseId={result.case_id} initial={result.rechecks ?? []} />
       ) : null}
     </section>
   );
